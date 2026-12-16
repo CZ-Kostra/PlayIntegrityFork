@@ -277,7 +277,7 @@ let isBusy=false;
 function busy(b){isBusy=b;document.querySelectorAll("button,input,select").forEach(x=>x.disabled=b);$("#refresh").disabled=false;}
 
 let lastCfgRaw=null;
-function markKillPiDirty(dirty){
+function markStopPi(dirty){
   const btn=$("#stopPi");
   if(btn)btn.classList.toggle("warn",dirty);
 }
@@ -285,7 +285,7 @@ function markKillPiDirty(dirty){
 async function readConfig(){
   const r=await exec(`cat ${CFG} 2>/dev/null`);const map={};
   const raw=r.stdout||"";
-  if(lastCfgRaw!==null&&raw!==lastCfgRaw)markKillPiDirty(true);
+  if(lastCfgRaw!==null&&raw!==lastCfgRaw)markStopPi(true);
   lastCfgRaw=raw;
   raw.split("\n").forEach(l=>{
     const t=l.trim();if(!t)return;
@@ -413,7 +413,7 @@ async function setFlag(k,v){
     const status = (k === "verboseLogs") ? v : (v === "1" ? "on" : "off");
     toast(`${LABEL[k] || k} ${status}`);
     log(`Set ${k}=${v}`,"m");
-    markKillPiDirty(true);
+    markStopPi(true);
     await killPi();
   } catch(e){log(e.message,"e");}
 }
@@ -631,7 +631,7 @@ async function savePropEditor() {
     const b64 = btoa(unescape(encodeURIComponent(text)));
     await exec(`echo "${b64}" | base64 -d > ${CFG}`);
     log(`Saved manual edits to ${CFG}`, "m");
-    markKillPiDirty(true);
+    markStopPi(true);
     await killPi();
     toast("Saved custom.pif.prop");
     log(`✓ custom.pif.prop updated`, "g");
@@ -646,7 +646,7 @@ async function savePropEditor() {
 $("#segMatch").onclick=()=>setMode("match");
 $("#segRandom").onclick=()=>setMode("random");
 $("#generate").onclick=async()=>{const rand=$("#segRandom").classList.contains("on");await autoPif(rand?"random":"match");};
-$("#stopPi").onclick=async()=>{busy(true);await refresh();$("#outBox").open=true;await stopPi();markKillPiDirty(false);busy(false);};
+$("#stopPi").onclick=async()=>{busy(true);await refresh();$("#outBox").open=true;await stopPi();markStopPi(false);busy(false);};
 $("#refresh").onclick=refresh;
 function setTermFs(fs){
   $("#outCard").classList.toggle("term-fs",fs);
@@ -668,7 +668,7 @@ $("#skipAddProp").onchange = async (e) => {
   const on = e.target.checked;
   await exec(on ? `touch ${MARK_SKIPADD}` : `rm -f ${MARK_SKIPADD}`);
   log(on ? "Create skipaddprop" : "Remove skipaddprop", "m");
-  markKillPiDirty(true);
+//  markStopPi(true);
   toast("Reboot required to apply");
 };
 
@@ -676,7 +676,7 @@ $("#skipDelProp").onchange = async (e) => {
   const on = e.target.checked;
   await exec(on ? `touch ${MARK_SKIPDEL}` : `rm -f ${MARK_SKIPDEL}`);
   log(on ? "Create skipdelprop" : "Remove skipdelprop", "m");
-  markKillPiDirty(true);
+ // markStopPi(true);
   toast("Reboot required to apply");
 };
 
@@ -684,7 +684,7 @@ $("#skipPersistProp").onchange = async (e) => {
   const on = e.target.checked;
   await exec(on ? `touch ${MARK_SKIPPERSIST}` : `rm -f ${MARK_SKIPPERSIST}`);
   log(on ? "Create skippersistprop" : "Remove skippersistprop", "m");
-  markKillPiDirty(true);
+//  markStopPi(true);
   toast("Reboot required to apply");
 };
 
