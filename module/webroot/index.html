@@ -62,6 +62,7 @@
     font-size:.84rem;font-weight:600;padding:10px;border-radius:11px;cursor:pointer}
   .util button:active{transform:scale(.98)}
   .util button.primary{background:var(--accent);color:#03121f;border-color:var(--accent)}
+  .util button.warn{background:var(--warn);color:#1f1603;border-color:var(--warn)}
   button:disabled,select:disabled,input:disabled,input:disabled+i{opacity:.5;pointer-events:none}
 
   /* import */
@@ -150,7 +151,7 @@
     <div class="hint" id="hint"></div>
     <div class="util">
       <button id="generate">Generate</button>
-      <button id="killPi">Kill PI Processes</button>
+      <button id="stopPi">Force Stop PI Procs.</button>
     </div>
   </div>
 
@@ -275,9 +276,18 @@ function toast(m){try{if(typeof ksu!=="undefined"&&ksu.toast)ksu.toast(m);}catch
 let isBusy=false;
 function busy(b){isBusy=b;document.querySelectorAll("button,input,select").forEach(x=>x.disabled=b);$("#refresh").disabled=false;}
 
+let lastCfgRaw=null;
+function markStopPi(dirty){
+  const btn=$("#stopPi");
+  if(btn)btn.classList.toggle("warn",dirty);
+}
+
 async function readConfig(){
   const r=await exec(`cat ${CFG} 2>/dev/null`);const map={};
-  (r.stdout||"").split("\n").forEach(l=>{
+  const raw=r.stdout||"";
+  if(lastCfgRaw!==null&&raw!==lastCfgRaw)markStopPi(true);
+  lastCfgRaw=raw;
+  raw.split("\n").forEach(l=>{
     const t=l.trim();if(!t)return;
     const commented=t.startsWith("#");const body=commented?t.replace(/^#+\s*/,""):t;
     const i=body.indexOf("=");if(i<0)return;
@@ -380,6 +390,15 @@ async function killPi(){
   log("✓ PI processes killed","g");
 }
 
+async function stopPi(){
+  log("\n# killpi.sh -s","g");
+  try{
+    const r=await exec(`sh ${MOD}/killpi.sh -s 2>&1`);
+    (r.stdout||"").replace(/\n$/,"").split("\n").filter(Boolean).forEach(l=>log(l,null));
+  } catch(e){log(e.message,"e");}
+  log("✓ PI processes force stopped","g");
+}
+
 async function setMode(mode){
   try{
     if(mode==="random"){await exec(`touch ${MARK_SKIPMATCH}`);log("Create skipmatchdevice", "m");}
@@ -394,6 +413,7 @@ async function setFlag(k,v){
     const status = (k === "verboseLogs") ? v : (v === "1" ? "on" : "off");
     toast(`${LABEL[k] || k} ${status}`);
     log(`Set ${k}=${v}`,"m");
+    markStopPi(true);
     await killPi();
   } catch(e){log(e.message,"e");}
 }
@@ -611,6 +631,7 @@ async function savePropEditor() {
     const b64 = btoa(unescape(encodeURIComponent(text)));
     await exec(`echo "${b64}" | base64 -d > ${CFG}`);
     log(`Saved manual edits to ${CFG}`, "m");
+    markStopPi(true);
     await killPi();
     toast("Saved custom.pif.prop");
     log(`✓ custom.pif.prop updated`, "g");
@@ -625,7 +646,7 @@ async function savePropEditor() {
 $("#segMatch").onclick=()=>setMode("match");
 $("#segRandom").onclick=()=>setMode("random");
 $("#generate").onclick=async()=>{const rand=$("#segRandom").classList.contains("on");await autoPif(rand?"random":"match");};
-$("#killPi").onclick=async()=>{busy(true);await refresh();$("#outBox").open=true;await killPi();busy(false);};
+$("#stopPi").onclick=async()=>{busy(true);await refresh();$("#outBox").open=true;await stopPi();markStopPi(false);busy(false);};
 $("#refresh").onclick=refresh;
 function setTermFs(fs){
   $("#outCard").classList.toggle("term-fs",fs);
